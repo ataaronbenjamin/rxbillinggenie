@@ -11,6 +11,11 @@
  *   recoverable meds $   = annual purchase-cost value at risk x recoverable share %
  *   combined net value   = recoverable staff + recoverable meds - transfer costs - subscription
  *
+ * Two ways to describe the time lost (input.mode):
+ *   "rejections" (default) - rejections per day/week/month x minutes per rejection
+ *   "hours"                - hours spent on billing per day/week/month, entered directly
+ * Both reduce to the same monthly-hours figure, so everything downstream is shared.
+ *
  * Daily frequency uses operating days per month; weekly uses 52/12. Annual
  * values are 12x monthly. An annual subscription is spread over 12 months for
  * comparison. The subscription is deducted once.
@@ -34,22 +39,40 @@
     return n < 0 ? 0 : n > 100 ? 100 : n;
   }
 
+  /** Any per-day / per-week / per-month quantity expressed per month. */
+  function perMonth(value, frequency, operatingDays) {
+    var v = num(value, 0);
+    if (frequency === "day") return v * num(operatingDays, 30);
+    if (frequency === "week") return v * (52 / 12);
+    return v;
+  }
+
   /** Rejections expressed per month, from whichever cadence was entered. */
   function monthlyRejections(rejections, frequency, operatingDays) {
-    var r = num(rejections, 0);
-    if (frequency === "day") return r * num(operatingDays, 30);
-    if (frequency === "week") return r * (52 / 12);
-    return r;
+    return perMonth(rejections, frequency, operatingDays);
+  }
+
+  /** Billing hours expressed per month, from whichever cadence was entered. */
+  function monthlyHours(hours, frequency, operatingDays) {
+    return perMonth(hours, frequency, operatingDays);
+  }
+
+  function modeOf(input) {
+    return input && input.mode === "hours" ? "hours" : "rejections";
   }
 
   function compute(input) {
+    var mode      = modeOf(input);
     var minutes   = num(input.minutes, 0);
     var hourly    = num(input.hourly, 0);
     var recovery  = clampPct(input.recoveryPct) / 100;
     var teamSize  = Math.max(1, num(input.teamSize, 1));
 
-    var rejMonthly   = monthlyRejections(input.rejections, input.frequency, input.days);
-    var hoursMonthly = (rejMonthly * minutes) / 60;
+    // Rejection count is only known in "rejections" mode.
+    var rejMonthly   = mode === "hours" ? null : monthlyRejections(input.rejections, input.frequency, input.days);
+    var hoursMonthly = mode === "hours"
+      ? monthlyHours(input.hours, input.frequency, input.days)
+      : (rejMonthly * minutes) / 60;
     var staffCostMonthly = hoursMonthly * hourly;
     var staffValueMonthly = staffCostMonthly * recovery;
     var staffValueAnnual  = staffValueMonthly * 12;
@@ -75,8 +98,13 @@
     var costPerMinute = hourly / 60;
     var breakEvenMinutes = costPerMinute > 0 ? remainingMonthly / costPerMinute : null;
     var perRejectionMinutes = minutes * recovery;
-    var breakEvenRejections = (breakEvenMinutes !== null && perRejectionMinutes > 0)
+    var breakEvenRejections = (mode === "rejections" && breakEvenMinutes !== null && perRejectionMinutes > 0)
       ? Math.ceil(breakEvenMinutes / perRejectionMinutes)
+      : null;
+    // Hours mode equivalent: billing hours per month needed so that, at the
+    // assumed recovery %, the recovered time covers the break-even minutes.
+    var breakEvenHours = (mode === "hours" && breakEvenMinutes !== null && recovery > 0)
+      ? breakEvenMinutes / recovery / 60
       : null;
 
     // Return on modelled costs: net value against what the pharmacy actually outlays.
@@ -86,6 +114,7 @@
       : null;
 
     return {
+      mode: mode,
       rejectionsMonthly: rejMonthly,
       hoursLostMonthly: hoursMonthly,
       hoursLostAnnual: hoursMonthly * 12,
@@ -110,6 +139,7 @@
       remainingCostMonthly: remainingMonthly,
       breakEvenMinutes: breakEvenMinutes === null ? null : Math.round(breakEvenMinutes),
       breakEvenRejections: breakEvenRejections,
+      breakEvenHours: breakEvenHours,
       costPerMemberMonthly: subMonthly / teamSize,
       costPerMemberAnnual: subAnnual / teamSize,
       costPerMemberDay: subAnnual / teamSize / 365
@@ -130,6 +160,7 @@
   var RULES = {
     teamSize:       [1, 1000, true,  "Enter a whole team size from 1 to 1,000."],
     rejections:     [0, 10000, false, "Enter a frequency from 0 to 10,000."],
+    hours:          [0, 10000, false, "Enter hours from 0 to 10,000."],
     minutes:        [0, 1440, false, "Enter minutes from 0 to 1,440."],
     hourly:         [0, 10000, false, "Enter an hourly cost from $0 to $10,000."],
     days:           [1, 31, false, "Enter operating days from 1 to 31."],
@@ -140,9 +171,17 @@
     transferAnnual: [0, 100000000, false, "Enter annual transfer costs from $0 to $100,000,000."]
   };
 
+  // Fields that only apply to one way of describing the time lost.
+  var MODE_ONLY = {
+    rejections: ["hours"],            // skipped in "rejections" mode
+    hours:      ["rejections", "minutes"] // skipped in "hours" mode
+  };
+
   function validate(values) {
     var errors = {};
+    var skipped = MODE_ONLY[modeOf(values)];
     Object.keys(RULES).forEach(function (key) {
+      if (skipped.indexOf(key) !== -1) return;
       var rule = RULES[key];
       var raw = values[key];
       var n = Number(raw);
@@ -197,7 +236,11 @@
     isFreeOfferOpen: isFreeOfferOpen,
     money: money,
     monthlyRejections: monthlyRejections,
+    monthlyHours: monthlyHours,
     DEFAULTS: {
+      // Hours defaults (4.5 h/week = 19.5 h/month) equal the default rejection
+      // scenario (3/day x 13 min x 30 days), so both modes open on the same result.
+      mode: "rejections", hours: 4.5, hoursFrequency: "week",
       teamSize: 4, rejections: 3, frequency: "day", days: 30, minutes: 13,
       hourly: 35, recoveryPct: 50, price: 49.99, cadence: "monthly",
       wasteAnnual: 0, medRecoveryPct: 0, transferAnnual: 0

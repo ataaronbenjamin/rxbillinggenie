@@ -102,7 +102,11 @@ label{display:block;font-size:12px;font-weight:500;color:var(--navy);margin-bott
 .field>select{width:100%;border:0.5px solid var(--border);border-radius:7px;min-height:42px;padding:10px;color:var(--slate);font-size:12px;background:var(--white);outline:none}
 .field>select:focus{border-color:var(--teal-mid)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.grid2.single{grid-template-columns:minmax(0,1fr)}
 .grid2>.field{min-width:0}
+.mode-field{margin-bottom:1.1rem}
+.switch.mode{display:flex;width:100%}
+.switch.mode button{flex:1;padding:8px 6px}
 .grid2 .field{margin-bottom:0}
 .note{font-size:11px;line-height:1.7;color:var(--muted);margin-top:0.7rem}
 .err{font-size:11px;line-height:1.5;color:var(--cost);margin-top:5px}
@@ -378,7 +382,15 @@ footer{background:#060F1A;padding:2.5rem 2rem}
             <div class="iwrap"><input id="teamSize" type="number" min="1" max="1000" step="1" value="4" inputmode="numeric" aria-describedby="teamSize-error"/><span class="unit">people</span></div>
             <p class="err" id="teamSize-error"></p>
           </div>
-          <div class="field">
+          <div class="mode-field">
+            <label id="mode-label">Estimate your billing time</label>
+            <div class="switch mode" role="group" aria-labelledby="mode-label">
+              <button type="button" data-mode="rejections" aria-pressed="true">By rejections</button>
+              <button type="button" data-mode="hours" aria-pressed="false">By hours spent</button>
+            </div>
+            <p class="note" id="mode-note">Use either one. Count your rejections and the time each takes, or enter the hours your team spends on billing.</p>
+          </div>
+          <div class="field" id="rejections-field">
             <label for="rejections">Billing rejections <span class="hint-inline">across the pharmacy</span></label>
             <div class="iwrap">
               <input id="rejections" type="number" min="0" max="10000" step="any" value="3" inputmode="decimal" aria-describedby="rejections-error"/>
@@ -388,13 +400,24 @@ footer{background:#060F1A;padding:2.5rem 2rem}
             </div>
             <p class="err" id="rejections-error"></p>
           </div>
+          <div class="field" id="hours-field" hidden>
+            <label for="hours">Hours spent on billing <span class="hint-inline">across the pharmacy</span></label>
+            <div class="iwrap">
+              <input id="hours" type="number" min="0" max="10000" step="any" value="4.5" inputmode="decimal" aria-describedby="hours-help hours-error"/>
+              <select id="hoursFrequency" aria-label="Billing hours period">
+                <option value="day">per day</option><option value="week" selected>per week</option><option value="month">per month</option>
+              </select>
+            </div>
+            <p class="err" id="hours-error"></p>
+            <p class="note" id="hours-help">Include time spent resolving rejections, calling insurers and resubmitting claims, for everyone on your team combined.</p>
+          </div>
           <div class="field" id="days-field">
             <label for="days">Operating days per month</label>
             <div class="iwrap"><input id="days" type="number" min="1" max="31" step="any" value="30" inputmode="decimal" aria-describedby="days-error"/><span class="unit">days</span></div>
             <p class="err" id="days-error"></p>
           </div>
-          <div class="grid2">
-            <div class="field">
+          <div class="grid2" id="rate-grid">
+            <div class="field" id="minutes-field">
               <label for="minutes">Time per rejection</label>
               <div class="iwrap"><input id="minutes" type="number" min="0" max="1440" step="any" value="13" inputmode="decimal" aria-describedby="minutes-error"/><span class="unit">min</span></div>
               <p class="err" id="minutes-error"></p>
@@ -417,7 +440,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
           <input id="recovery-range" type="range" min="0" max="100" step="1" value="50" aria-label="Assumed time recovery percentage"/>
           <div class="range-ends"><span>0%</span><span>100%</span></div>
           <p class="err" id="recoveryPct-error"></p>
-          <p class="note" id="recovery-help">Model the share of rejection time Rx Billing Genie might help you reclaim. The 50% starting point is a scenario assumption.</p>
+          <p class="note" id="recovery-help">Model the share of that billing time Rx Billing Genie might help you reclaim. The 50% starting point is a scenario assumption.</p>
         </section>
 
         <section class="in-sec">
@@ -480,7 +503,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
         <div id="invalid-notice" class="invalid-note" role="status" hidden>Check the highlighted inputs to see your estimate.</div>
 
         <section class="impact" aria-labelledby="impact-title">
-          <span class="impact-kicker">The monthly cost of your rejection workflow</span>
+          <span class="impact-kicker" id="impact-kicker">The monthly cost of your rejection workflow</span>
           <h2 id="impact-title">What is slipping away each month?</h2>
           <div class="impact-amount"><strong id="impact-cost">$682.50</strong><span>in estimated staff time value</span></div>
           <p id="impact-time">19.5 staff hours / month &middot; $8,190.00 / year</p>
@@ -506,7 +529,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
 
         <div class="metrics">
           <article class="card metric">
-            <span class="metric-label">Time lost to rejections</span>
+            <span class="metric-label" id="hours-label">Time lost to rejections</span>
             <div class="metric-num" id="hours-primary">234 <span>hours / year</span></div>
             <p id="hours-secondary">19.5 hours each month</p>
           </article>
@@ -586,15 +609,16 @@ footer{background:#060F1A;padding:2.5rem 2rem}
             <p><strong>Estimated recoverable staff time value:</strong> staff time cost &times; assumed time recovery percentage.</p>
             <p><strong>Estimated recoverable medication value:</strong> annual purchase-cost value at risk &times; estimated recoverable share. This is potential recovery, not confirmed savings.</p>
             <p><strong>Estimated combined net value:</strong> staff time value + medication value &minus; transfer costs &minus; subscription cost. The subscription is deducted only once.</p>
+            <p><strong>If you enter hours instead of rejections:</strong> the hours you spend on billing per day, week or month are converted to a monthly figure and used as the time lost. The time per rejection field is not needed. Everything after that step is calculated the same way.</p>
             <p>Daily frequency uses your operating days per month. Weekly frequency uses 52 weeks &divide; 12 months. Annual values equal 12 monthly values. An annual subscription is spread over 12 months for comparison.</p>
-            <p>Break-even minutes are the recovered staff time needed to cover remaining modelled costs after estimated medication recovery. Transfer costs increase those costs. If estimated medication recovery already covers the costs, zero additional minutes are needed in the scenario. Equivalent rejections include your assumed recovery percentage and round up to a whole rejection. Per-person daily cost uses 365 calendar days. Figures are calculated before rounding.</p>
+            <p>Break-even minutes are the recovered staff time needed to cover remaining modelled costs after estimated medication recovery. Transfer costs increase those costs. If estimated medication recovery already covers the costs, zero additional minutes are needed in the scenario. Equivalent rejections include your assumed recovery percentage and round up to a whole rejection. When you enter hours, the break-even is shown as the equivalent hours of billing time per month at your assumed recovery percentage. Per-person daily cost uses 365 calendar days. Figures are calculated before rounding.</p>
           </div>
         </details>
         <details>
           <summary>Where do the starting assumptions come from?</summary>
           <div>
             <p>The 13-minute added delay per rejection is an approximate weighted estimate from Rx Billing Genie&rsquo;s 2025 pharmacist survey (approximately 70&ndash;75 respondents). The $35/hour blended staff cost and three rejections per day are established Rx Billing Genie planning inputs.</p>
-            <p>A four-person team and 30 operating days per month create an editable example. Medication value at risk, recoverable share and transfer costs start at zero; enter pharmacy-specific estimates. The 50% time recovery rate is an illustrative assumption, not a measured product outcome. The subscription baseline is the standard $49.99/month team plan, equivalent to $599.88/year. Team limits apply; use the custom-price field for your actual quoted total.</p>
+            <p>A four-person team and 30 operating days per month create an editable example. The hours option starts at 4.5 hours a week, which equals the three-rejections-a-day example (19.5 hours a month). Medication value at risk, recoverable share and transfer costs start at zero; enter pharmacy-specific estimates. The 50% time recovery rate is an illustrative assumption, not a measured product outcome. The subscription baseline is the standard $49.99/month team plan, equivalent to $599.88/year. Team limits apply; use the custom-price field for your actual quoted total.</p>
           </div>
         </details>
         <details>
@@ -621,16 +645,21 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   var money=RxROI.money;
   var nf=new Intl.NumberFormat('en-CA',{maximumFractionDigits:1});
   var num=function(n){return nf.format(Object.is(n,-0)?0:n);};
-  var period='year', announceTimer;
+  var period='year', mode='rejections', announceTimer;
 
-  var FIELDS=['teamSize','rejections','frequency','days','minutes','hourly','recovery','plan','price','cadence','wasteAnnual','medRecovery','transferAnnual'];
-  var ERROR_FIELDS=['teamSize','rejections','minutes','hourly','days','recoveryPct','price','wasteAnnual','medRecoveryPct','transferAnnual'];
+  var FIELDS=['teamSize','rejections','frequency','hours','hoursFrequency','days','minutes','hourly','recovery','plan','price','cadence','wasteAnnual','medRecovery','transferAnnual'];
+  var ERROR_FIELDS=['teamSize','rejections','hours','minutes','hourly','days','recoveryPct','price','wasteAnnual','medRecoveryPct','transferAnnual'];
   var DOM_FOR={recoveryPct:'recovery',medRecoveryPct:'medRecovery'};
+
+  // The frequency selector that belongs to the active input mode.
+  function activeFrequency(){return $(mode==='hours'?'hoursFrequency':'frequency').value;}
 
   function read(){
     return {
-      teamSize:$('teamSize').value, rejections:$('rejections').value, frequency:$('frequency').value,
-      days:$('frequency').value==='day'?$('days').value:30, minutes:$('minutes').value,
+      mode:mode,
+      teamSize:$('teamSize').value, rejections:$('rejections').value, hours:$('hours').value,
+      frequency:activeFrequency(),
+      days:activeFrequency()==='day'?$('days').value:30, minutes:$('minutes').value,
       hourly:$('hourly').value, recoveryPct:$('recovery').value,
       price:$('price').value, cadence:$('cadence').value,
       wasteAnnual:$('wasteAnnual').value, medRecoveryPct:$('medRecovery').value,
@@ -655,7 +684,17 @@ footer{background:#060F1A;padding:2.5rem 2rem}
       set(key+'-error', errors[key]||'');
     });
 
+    var hoursMode = mode==='hours';
+    $('rejections-field').hidden = hoursMode;
+    $('hours-field').hidden = !hoursMode;
+    $('minutes-field').hidden = hoursMode;
+    $('rate-grid').classList.toggle('single', hoursMode);
     $('days-field').hidden = input.frequency!=='day';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'),function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.mode===mode));
+    });
+    set('impact-kicker', hoursMode?'The monthly cost of your billing workflow':'The monthly cost of your rejection workflow');
+    set('hours-label', hoursMode?'Time spent on billing':'Time lost to rejections');
 
     var rec=Number(input.recoveryPct);
     if(input.recoveryPct!==''&&isFinite(rec)&&rec>=0&&rec<=100) $('recovery-range').value=rec;
@@ -743,6 +782,10 @@ footer{background:#060F1A;padding:2.5rem 2rem}
       detail = r.medValueMonthly>0
         ? 'Estimated medication recovery covers the modelled subscription and transfer costs.'
         : 'No modelled cost to recover.';
+    } else if(hoursMode){
+      detail = r.breakEvenHours===null
+        ? 'Enter a positive staff cost and recovery percentage to calculate equivalent billing hours.'
+        : 'About '+num(r.breakEvenHours)+' hours of billing time/month at '+num(rec)+'% time recovery, after estimated medication value and transfer costs.';
     } else if(r.breakEvenRejections===null){
       detail = 'Enter positive time, staff cost and recovery to calculate equivalent rejections.';
     } else {
@@ -782,9 +825,14 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     });
   });
 
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'),function(btn){
+    btn.addEventListener('click',function(){mode=btn.dataset.mode;update();});
+  });
+
   $('recovery-range').addEventListener('input',function(){$('recovery').value=$('recovery-range').value;update();});
   $('reset').addEventListener('click',function(){
     var d=RxROI.DEFAULTS;
+    mode=d.mode; $('hours').value=d.hours; $('hoursFrequency').value=d.hoursFrequency;
     $('teamSize').value=d.teamSize; $('rejections').value=d.rejections; $('frequency').value=d.frequency;
     $('days').value=d.days; $('minutes').value=d.minutes; $('hourly').value=d.hourly;
     $('recovery').value=d.recoveryPct; $('recovery-range').value=d.recoveryPct;
@@ -817,11 +865,12 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   $('offer').hidden = !RxROI.isFreeOfferOpen();
 
   var reported=false;
-  ['wasteAnnual','medRecovery','rejections','hourly'].forEach(function(id){
+  ['wasteAnnual','medRecovery','rejections','hours','hourly'].forEach(function(id){
     $(id).addEventListener('change',function(){
       if(reported||typeof gtag!=='function') return;
       var r=RxROI.compute(read());
       gtag('event','roi_calculated',{
+        input_mode:r.mode,
         hours_monthly:r.hoursLostMonthly, net_annual:r.netAnnual,
         break_even_minutes:r.breakEvenMinutes, currency:'CAD'
       });
