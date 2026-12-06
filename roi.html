@@ -517,11 +517,22 @@ footer{background:#060F1A;padding:2.5rem 2rem}
 
         <section class="in-sec">
           <div class="sec-label"><span>04</span><h3>Rx MedMatch &middot; Medication value</h3></div>
-          <div class="field">
-            <label for="wasteAnnual">Estimated medication value at risk / year</label>
-            <div class="iwrap"><span class="cur">$</span><input id="wasteAnnual" type="number" min="0" max="100000000" step="any" value="0" inputmode="decimal" aria-describedby="wasteAnnual-help wasteAnnual-error"/></div>
-            <p class="err" id="wasteAnnual-error"></p>
-            <p class="note" id="wasteAnnual-help">Purchase-cost value of usable stock otherwise expected to go to waste, after supplier returns and credits.</p>
+          <div class="field" role="group" aria-labelledby="waste-group-label">
+            <span class="lbl" id="waste-group-label">Estimated medication value at risk / year</span>
+            <div class="grid2">
+              <div class="field">
+                <label for="wasteMin">Min</label>
+                <div class="iwrap"><span class="cur">$</span><input id="wasteMin" type="number" min="0" max="100000000" step="any" value="0" inputmode="decimal" aria-describedby="waste-help wasteMin-error"/></div>
+                <p class="err" id="wasteMin-error"></p>
+              </div>
+              <div class="field">
+                <label for="wasteMax">Max</label>
+                <div class="iwrap"><span class="cur">$</span><input id="wasteMax" type="number" min="0" max="100000000" step="any" value="0" inputmode="decimal" aria-describedby="waste-help wasteMax-error"/></div>
+                <p class="err" id="wasteMax-error"></p>
+              </div>
+            </div>
+            <p class="note" id="waste-help">Not sure of the exact value? Enter a range. If you know the exact value, enter that number as both the Min and the Max.</p>
+            <p class="note">Purchase-cost value of usable stock otherwise expected to go to waste, after supplier returns and credits.</p>
           </div>
           <div class="field">
             <label for="medRecovery">Estimated recoverable share</label>
@@ -704,8 +715,8 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   var num=function(n){return nf.format(Object.is(n,-0)?0:n);};
   var period='year', mode='rejections', announceTimer;
 
-  var FIELDS=['teamSize','rejections','frequency','hoursMin','hoursMax','hoursFrequency','days','minutes','hourly','recovery','plan','price','cadence','wasteAnnual','medRecovery','transferAnnual'];
-  var ERROR_FIELDS=['teamSize','rejections','hoursMin','hoursMax','minutes','hourly','days','recoveryPct','price','wasteAnnual','medRecoveryPct','transferAnnual'];
+  var FIELDS=['teamSize','rejections','frequency','hoursMin','hoursMax','hoursFrequency','days','minutes','hourly','recovery','plan','price','cadence','wasteMin','wasteMax','medRecovery','transferAnnual'];
+  var ERROR_FIELDS=['teamSize','rejections','hoursMin','hoursMax','minutes','hourly','days','recoveryPct','price','wasteMin','wasteMax','medRecoveryPct','transferAnnual'];
   var DOM_FOR={recoveryPct:'recovery',medRecoveryPct:'medRecovery'};
 
   // The frequency selector that belongs to the active input mode.
@@ -719,7 +730,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
       days:activeFrequency()==='day'?$('days').value:30, minutes:$('minutes').value,
       hourly:$('hourly').value, recoveryPct:$('recovery').value,
       price:$('price').value, cadence:$('cadence').value,
-      wasteAnnual:$('wasteAnnual').value, medRecoveryPct:$('medRecovery').value,
+      wasteMin:$('wasteMin').value, wasteMax:$('wasteMax').value, medRecoveryPct:$('medRecovery').value,
       transferAnnual:$('transferAnnual').value
     };
   }
@@ -806,7 +817,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     var netLo = pick(lo), netHi = pick(hi);
     var allShort = netHi<0;     // every point in the range is below break-even
     var sub = annual?r.subscriptionAnnual:r.subscriptionMonthly;
-    var medValue = annual?r.medValueAnnual:r.medValueMonthly;
+    var medLo = annual?lo.medValueAnnual:lo.medValueMonthly, medHi = annual?hi.medValueAnnual:hi.medValueMonthly;
     var transfers = annual?r.transferAnnual:r.transferMonthly;
     var recLo = annual?lo.staffValueAnnual:lo.staffValueMonthly, recHi = annual?hi.staffValueAnnual:hi.staffValueMonthly;
     var signed = function(n){return (n<0?'−':'')+money(Math.abs(n));};
@@ -827,42 +838,47 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     metric('cost-primary', rng(annual?lo.staffCostAnnual:lo.staffCostMonthly, annual?hi.staffCostAnnual:hi.staffCostMonthly, money), '/ '+suffix);
     set('cost-secondary', rng(annual?lo.staffCostMonthly:lo.staffCostAnnual, annual?hi.staffCostMonthly:hi.staffCostAnnual, money)+' each '+(annual?'month':'year'));
 
-    set('medication-value', money(medValue));
+    set('medication-value', rng(medLo, medHi, money));
     set('medication-period','/ '+suffix);
-    set('medication-net', money(annual?r.medNetAnnual:r.medNetMonthly));
-    set('medication-note', (Number(input.wasteAnnual)===0&&Number(input.medRecoveryPct)===0)
+    set('medication-net', rng(annual?lo.medNetAnnual:lo.medNetMonthly, annual?hi.medNetAnnual:hi.medNetMonthly, money));
+    set('medication-note', (Number(input.wasteMax)===0&&Number(input.medRecoveryPct)===0)
       ? 'Enter your medication assumptions to include an inventory estimate.'
-      : money(Number(input.wasteAnnual))+' at risk / year × '+num(Number(input.medRecoveryPct))+'% estimated recoverable share. Before transfer costs.');
+      : rng(Number(input.wasteMin), Number(input.wasteMax), money)+' at risk / year × '+num(Number(input.medRecoveryPct))+'% estimated recoverable share. Before transfer costs.');
 
     set('bd-period', (annual?'Annual':'Monthly')+' · CAD'+(rr.isRange?' · bars show the midpoint':''));
     set('gross-value', rng(recLo, recHi, money));
-    set('medication-row', money(medValue));
+    set('medication-row', rng(medLo, medHi, money));
     set('transfer-row', money(transfers));
     set('subscription-value', money(sub));
     set('net-row', rng(netLo, netHi, money));
     var recMid=(recLo+recHi)/2;
-    var scale=Math.max(recMid, sub, medValue, transfers, 1);
+    var medMid=(medLo+medHi)/2;
+    var scale=Math.max(recMid, sub, medMid, transfers, 1);
     $('gross-bar').style.width=(recMid/scale*100)+'%';
-    $('medication-bar').style.width=(medValue/scale*100)+'%';
+    $('medication-bar').style.width=(medMid/scale*100)+'%';
     $('transfer-bar').style.width=(transfers/scale*100)+'%';
     $('subscription-bar').style.width=(sub/scale*100)+'%';
     set('subscription-note', money(r.subscriptionMonthly)+'/month · '+money(r.subscriptionAnnual)+'/year'+(input.cadence==='yearly'?' · paid annually':''));
 
-    set('breakeven-value', r.breakEvenMinutes===null?'Unavailable':r.breakEvenMinutes+' min');
+    // Break-even falls as medication value rises, so the Max medication estimate gives the smaller figure.
+    set('breakeven-value', r.breakEvenMinutes===null?'Unavailable':rng(hi.breakEvenMinutes, lo.breakEvenMinutes, String)+' min');
     set('breakeven-unit', r.breakEvenMinutes===null?'positive hourly staff cost needed':'staff time recovered per month');
     var detail;
-    if(r.remainingCostMonthly===0){
-      detail = r.medValueMonthly>0
+    if(lo.remainingCostMonthly===0){
+      detail = lo.medValueMonthly>0
         ? 'Estimated medication recovery covers the modelled subscription and transfer costs.'
         : 'No modelled cost to recover.';
     } else if(hoursMode){
-      detail = r.breakEvenHours===null
+      detail = lo.breakEvenHours===null
         ? 'Enter a positive staff cost and recovery percentage to calculate equivalent billing hours.'
-        : 'About '+num(r.breakEvenHours)+' hours of billing time/month at '+num(rec)+'% time recovery, after estimated medication value and transfer costs.';
-    } else if(r.breakEvenRejections===null){
+        : 'About '+rng(hi.breakEvenHours, lo.breakEvenHours, num)+' hours of billing time/month at '+num(rec)+'% time recovery, after estimated medication value and transfer costs.';
+    } else if(lo.breakEvenRejections===null){
       detail = 'Enter positive time, staff cost and recovery to calculate equivalent rejections.';
     } else {
-      detail = num(r.breakEvenRejections)+' rejections/month at '+num(rec)+'% time recovery, after estimated medication value and transfer costs.';
+      detail = rng(hi.breakEvenRejections, lo.breakEvenRejections, num)+' rejections/month at '+num(rec)+'% time recovery, after estimated medication value and transfer costs.';
+    }
+    if(rr.wasteRange && hi.remainingCostMonthly===0 && lo.remainingCostMonthly>0){
+      detail += ' At the Max medication estimate, recovery alone covers these costs.';
     }
     set('breakeven-detail', detail);
 
@@ -911,7 +927,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     $('days').value=d.days; $('minutes').value=d.minutes; $('hourly').value=d.hourly;
     $('recovery').value=d.recoveryPct; $('recovery-range').value=d.recoveryPct;
     $('plan').value='standard_monthly'; $('price').value=d.price; $('cadence').value=d.cadence;
-    $('wasteAnnual').value=d.wasteAnnual; $('medRecovery').value=d.medRecoveryPct; $('transferAnnual').value=d.transferAnnual;
+    $('wasteMin').value=d.wasteMin; $('wasteMax').value=d.wasteMax; $('medRecovery').value=d.medRecoveryPct; $('transferAnnual').value=d.transferAnnual;
     update();
   });
 
@@ -949,8 +965,8 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     add('Staff cost: '+money(Number(i.hourly))+'/hour (CAD)');
     add('Assumed time recovery: '+num(Number(i.recoveryPct))+'%');
     add('Subscription: '+money(Number(i.price))+' '+per(i.cadence==='yearly'?'year':'month'));
-    if(Number(i.wasteAnnual)>0){
-      add('Medication value at risk: '+money(Number(i.wasteAnnual))+'/year, '+num(Number(i.medRecoveryPct))+'% recoverable');
+    if(Number(i.wasteMax)>0){
+      add('Medication value at risk: '+(Number(i.wasteMin)===Number(i.wasteMax)?money(Number(i.wasteMin)):money(Number(i.wasteMin))+' to '+money(Number(i.wasteMax)))+'/year, '+num(Number(i.medRecoveryPct))+'% recoverable');
       add('Transfer costs: '+money(Number(i.transferAnnual))+'/year');
     }
   }
@@ -990,7 +1006,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   $('offer').hidden = !RxROI.isFreeOfferOpen();
 
   var reported=false;
-  ['wasteAnnual','medRecovery','rejections','hoursMin','hoursMax','hourly'].forEach(function(id){
+  ['wasteMin','wasteMax','medRecovery','rejections','hoursMin','hoursMax','hourly'].forEach(function(id){
     $(id).addEventListener('change',function(){
       if(reported||typeof gtag!=='function') return;
       var rr=RxROI.computeRange(read()), r=rr.lo;

@@ -147,29 +147,34 @@
   }
 
   /**
-   * Estimate for a range of billing hours. In "hours" mode the pharmacy enters a
-   * Min and a Max (the same number in both when the exact hours are known) and
-   * every figure is computed at each end. In "rejections" mode, or when Min equals
-   * Max, lo and hi are the same result and isRange is false.
-   *   input.hoursMin / input.hoursMax - billing hours per input.frequency
+   * Estimate for ranges of inputs the pharmacy may only know roughly. Each range is
+   * a Min and a Max (the same number in both when the exact value is known) and
+   * every figure is computed at each end:
+   *   input.hoursMin / hoursMax - billing hours per input.frequency ("hours" mode only)
+   *   input.wasteMin / wasteMax - medication value at risk per year (either mode)
+   * Net value, ROI and recovered time rise with both, so lo is the low end and hi the
+   * high end of the estimate. (Break-even falls as medication value rises, so for
+   * break-even figures hi is the smaller number.) When both Min and Max match,
+   * lo and hi are the same result and isRange is false.
    */
   function computeRange(input) {
-    if (modeOf(input) !== "hours") {
-      var single = compute(input);
-      return { lo: single, hi: single, isRange: false };
-    }
-    var a = num(input.hoursMin, num(input.hours, 0));
-    var b = num(input.hoursMax, a);
-    var withHours = function (h) {
+    var hoursMode = modeOf(input) === "hours";
+    var hA = num(input.hoursMin, num(input.hours, 0)), hB = num(input.hoursMax, hA);
+    var wA = num(input.wasteMin, num(input.wasteAnnual, 0)), wB = num(input.wasteMax, wA);
+    var hLow = Math.min(hA, hB), hHigh = Math.max(hA, hB);
+    var wLow = Math.min(wA, wB), wHigh = Math.max(wA, wB);
+    var hoursRange = hoursMode && hLow !== hHigh;
+    var wasteRange = wLow !== wHigh;
+    var withValues = function (h, w) {
       var copy = {};
       Object.keys(input).forEach(function (k) { copy[k] = input[k]; });
-      copy.hours = h;
+      if (hoursMode) copy.hours = h;
+      copy.wasteAnnual = w;
       return copy;
     };
-    var lowHours = Math.min(a, b), highHours = Math.max(a, b);
-    var lo = compute(withHours(lowHours));
-    var hi = lowHours === highHours ? lo : compute(withHours(highHours));
-    return { lo: lo, hi: hi, isRange: lowHours !== highHours };
+    var lo = compute(withValues(hLow, wLow));
+    var hi = (hoursRange || wasteRange) ? compute(withValues(hHigh, wHigh)) : lo;
+    return { lo: lo, hi: hi, isRange: hoursRange || wasteRange, hoursRange: hoursRange, wasteRange: wasteRange };
   }
 
   function money(n, dp) {
@@ -193,7 +198,8 @@
     days:           [1, 31, false, "Enter operating days from 1 to 31."],
     recoveryPct:    [0, 100, false, "Enter a recovery percentage from 0 to 100."],
     price:          [0, 1000000, false, "Enter a subscription price from $0 to $1,000,000."],
-    wasteAnnual:    [0, 100000000, false, "Enter an annual inventory value from $0 to $100,000,000."],
+    wasteMin:       [0, 100000000, false, "Enter a Min inventory value from $0 to $100,000,000."],
+    wasteMax:       [0, 100000000, false, "Enter a Max inventory value from $0 to $100,000,000."],
     medRecoveryPct: [0, 100, false, "Enter an estimated recovery percentage from 0 to 100."],
     transferAnnual: [0, 100000000, false, "Enter annual transfer costs from $0 to $100,000,000."]
   };
@@ -220,6 +226,9 @@
     if (modeOf(values) === "hours" && !errors.hoursMin && !errors.hoursMax &&
         Number(values.hoursMin) > Number(values.hoursMax)) {
       errors.hoursMax = "Max must be at least the Min.";
+    }
+    if (!errors.wasteMin && !errors.wasteMax && Number(values.wasteMin) > Number(values.wasteMax)) {
+      errors.wasteMax = "Max must be at least the Min.";
     }
     if (["day", "week", "month"].indexOf(values.frequency) === -1) {
       errors.frequency = "Choose a frequency.";
@@ -275,7 +284,7 @@
       mode: "rejections", hoursMin: 4.5, hoursMax: 4.5, hoursFrequency: "week",
       teamSize: 4, rejections: 3, frequency: "day", days: 30, minutes: 13,
       hourly: 35, recoveryPct: 50, price: 49.99, cadence: "monthly",
-      wasteAnnual: 0, medRecoveryPct: 0, transferAnnual: 0
+      wasteMin: 0, wasteMax: 0, medRecoveryPct: 0, transferAnnual: 0
     }
   };
 })(typeof window !== "undefined" ? window : this);
