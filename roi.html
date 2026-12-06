@@ -211,6 +211,10 @@ input[type=range]{display:block;width:100%;accent-color:var(--teal-mid)}
 .res-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:1rem;flex-wrap:wrap}
 .res-bottom p{display:flex;gap:7px;align-items:center;font-size:11px;line-height:1.5;color:var(--slate)}
 .print-actions{display:flex;gap:8px;flex-wrap:wrap}
+.res-note{display:flex;flex-direction:column;gap:8px;min-width:0}
+.res-bottom .signup-line{font-size:12px;color:var(--slate);flex-wrap:wrap;gap:4px}
+.signup-line a{color:var(--teal);font-weight:500;text-decoration:none;border-bottom:0.5px solid var(--teal-mid)}
+.signup-line a:hover{color:var(--teal-mid)}
 .impact-cmp .fee-year{font-size:12px;font-weight:500;color:var(--teal);line-height:1.3}
 .print-btn{display:flex;align-items:center;gap:6px;border:0.5px solid var(--border);background:var(--white);border-radius:7px;padding:9px 13px;font-size:11px;color:var(--teal);white-space:nowrap}
 .print-btn:hover{background:var(--teal-light)}
@@ -279,7 +283,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
 .print-summary{display:none}
 @media print{
   /* Full page (default, also Ctrl/Cmd+P) */
-  nav,.offer,.switch,.print-actions,.res-bottom,.reset-btn,#site-footer{display:none!important}
+  nav,.offer,.switch,.print-actions,.signup-line,.res-bottom,.reset-btn,#site-footer{display:none!important}
   body{background:#fff}
   .page-hero{background:#fff;color:var(--navy);padding:0 0 1rem;text-align:left}
   .page-hero h1{color:var(--navy);font-size:1.6rem}
@@ -644,7 +648,10 @@ footer{background:#060F1A;padding:2.5rem 2rem}
         </div>
 
         <div class="res-bottom">
-          <p><span class="dot" id="outcome-dot"></span><span id="outcome-text">Your scenario exceeds the break-even point.</span></p>
+          <div class="res-note">
+            <p><span class="dot" id="outcome-dot"></span><span id="outcome-text">Your scenario exceeds the break-even point.</span></p>
+            <p class="signup-line">Ready to start reclaiming this time? <a href="https://rxbillinggenie.glide.page/" target="_blank" rel="noopener noreferrer">Sign up &rsaquo;</a></p>
+          </div>
           <div class="print-actions">
             <button type="button" class="print-btn" id="print-summary-btn">Print summary</button>
             <button type="button" class="print-btn" id="print">Print full page</button>
