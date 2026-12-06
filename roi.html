@@ -628,7 +628,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
           <div class="bar-track"><div id="transfer-bar" class="bar-fill transfer"></div></div>
           <div class="bar-row"><span>Subscription cost</span><strong id="subscription-value">$599.88</strong></div>
           <div class="bar-track"><div id="subscription-bar" class="bar-fill sub"></div></div>
-          <div class="bd-total"><span>Estimated combined net value</span><strong id="net-row">$3,495.12</strong></div>
+          <div class="bd-total"><span id="net-row-label">Net value of the time you&rsquo;re reclaiming</span><strong id="net-row">$3,495.12</strong></div>
           <p class="bd-note" id="subscription-note">$49.99/month &middot; $599.88/year</p>
         </section>
 
@@ -830,9 +830,10 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     var signed = function(n){return (n<0?'−':'')+money(Math.abs(n));};
 
     set('net-label','Estimated combined net '+(annual?'annual':'monthly')+' '+(allShort?'shortfall':'value'));
-    set('net-savings', allShort ? rng(Math.abs(netHi), Math.abs(netLo), money)
-      : netLo<0 ? signed(netLo)+' – '+signed(netHi)      // range crosses break-even
-      : rng(netLo, netHi, money));
+    var netText = allShort ? rng(Math.abs(netHi), Math.abs(netLo), money)      // shortfall shown as a positive amount
+      : netLo<0 ? signed(netLo)+' – '+signed(netHi)                           // range crosses break-even
+      : rng(netLo, netHi, money);
+    set('net-savings', netText);
     set('net-period','/ '+suffix);
     $('hero-res').classList.toggle('negative', allShort);
     set('recovered-time', rng(annual?lo.recoveredHoursAnnual:lo.recoveredHoursMonthly, annual?hi.recoveredHoursAnnual:hi.recoveredHoursMonthly, num)+' hours');
@@ -857,7 +858,9 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     set('medication-row', rng(medLo, medHi, money));
     set('transfer-row', money(transfers));
     set('subscription-value', money(sub));
-    set('net-row', rng(netLo, netHi, money));
+    set('net-row', netText);   // same figure as the headline card
+    // Names what the total is: the time reclaimed (plus inventory once MedMatch values are entered), net of costs.
+    set('net-row-label', (allShort?'Net shortfall on the ':'Net value of the ')+(medHi>0?'time and inventory':'time')+' you\u2019re reclaiming');
     var recMid=(recLo+recHi)/2;
     var medMid=(medLo+medHi)/2;
     var scale=Math.max(recMid, sub, medMid, transfers, 1);
