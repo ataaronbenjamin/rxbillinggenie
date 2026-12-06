@@ -91,6 +91,12 @@ nav{background:var(--white);border-bottom:0.5px solid var(--border);padding:0 2r
 .field:last-child{margin-bottom:0}
 label{display:block;font-size:12px;font-weight:500;color:var(--navy);margin-bottom:6px;line-height:1.4}
 .hint-inline{font-weight:400;color:var(--muted);font-size:11px}
+.lbl{display:block;font-size:12px;font-weight:500;color:var(--navy);margin-bottom:6px;line-height:1.4}
+.hours-per{margin-top:0.95rem}
+.results.is-range .impact-amount>strong{font-size:1.9rem;letter-spacing:-1px}
+.results.is-range .hero-num>span:first-child{font-size:2.1rem;letter-spacing:-1px}
+.results.is-range .metric-num{font-size:1.25rem}
+.results.is-range .bd-total strong{font-size:1.2rem}
 .iwrap{display:flex;align-items:stretch;min-width:0;border:0.5px solid var(--border);border-radius:7px;background:var(--white);overflow:hidden;min-height:42px}
 .iwrap:focus-within{border-color:var(--teal-mid);box-shadow:0 0 0 2px var(--teal-light)}
 .iwrap input{flex:1;min-width:0;border:0;background:transparent;padding:10px 12px;font-size:15px;font-weight:500;color:var(--navy);outline:none;-moz-appearance:textfield}
@@ -424,16 +430,34 @@ footer{background:#060F1A;padding:2.5rem 2rem}
             </div>
             <p class="err" id="rejections-error"></p>
           </div>
-          <div class="field" id="hours-field" hidden>
-            <label for="hours">Hours spent on billing <span class="hint-inline">across the pharmacy</span></label>
-            <div class="iwrap">
-              <input id="hours" type="number" min="0" max="10000" step="any" value="4.5" inputmode="decimal" aria-describedby="hours-help hours-error"/>
-              <select id="hoursFrequency" aria-label="Billing hours period">
-                <option value="day">per day</option><option value="week" selected>per week</option><option value="month">per month</option>
+          <div class="field" id="hours-field" role="group" aria-labelledby="hours-group-label" hidden>
+            <span class="lbl" id="hours-group-label">Hours spent on billing <span class="hint-inline">across the pharmacy</span></span>
+            <div class="grid2">
+              <div class="field">
+                <label for="hoursMin">Min</label>
+                <div class="iwrap">
+                  <input id="hoursMin" type="number" min="0" max="10000" step="any" value="4.5" inputmode="decimal" aria-describedby="hours-help hoursMin-error"/>
+                  <span class="unit">hours</span>
+                </div>
+                <p class="err" id="hoursMin-error"></p>
+              </div>
+              <div class="field">
+                <label for="hoursMax">Max</label>
+                <div class="iwrap">
+                  <input id="hoursMax" type="number" min="0" max="10000" step="any" value="4.5" inputmode="decimal" aria-describedby="hours-help hoursMax-error"/>
+                  <span class="unit">hours</span>
+                </div>
+                <p class="err" id="hoursMax-error"></p>
+              </div>
+            </div>
+            <div class="field hours-per">
+              <label for="hoursFrequency">Per</label>
+              <select id="hoursFrequency">
+                <option value="day">Day</option><option value="week" selected>Week</option><option value="month">Month</option>
               </select>
             </div>
-            <p class="err" id="hours-error"></p>
-            <p class="note" id="hours-help">Include time spent resolving rejections, calling insurers and resubmitting claims, for everyone on your team combined.</p>
+            <p class="note" id="hours-help">Not sure of the exact hours? Enter a range. If you know the exact hours spent, enter that number as both the Min and the Max.</p>
+            <p class="note">Include time spent resolving rejections, calling insurers and resubmitting claims, for everyone on your team combined.</p>
           </div>
           <div class="field" id="days-field">
             <label for="days">Operating days per month</label>
@@ -642,7 +666,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
             <p><strong>Estimated recoverable staff time value:</strong> staff time cost &times; assumed time recovery percentage.</p>
             <p><strong>Estimated recoverable medication value:</strong> annual purchase-cost value at risk &times; estimated recoverable share. This is potential recovery, not confirmed savings.</p>
             <p><strong>Estimated combined net value:</strong> staff time value + medication value &minus; transfer costs &minus; subscription cost. The subscription is deducted only once.</p>
-            <p><strong>If you enter hours instead of rejections:</strong> the hours you spend on billing per day, week or month are converted to a monthly figure and used as the time lost. The time per rejection field is not needed. Everything after that step is calculated the same way.</p>
+            <p><strong>If you enter hours instead of rejections:</strong> the hours you spend on billing per day, week or month are converted to a monthly figure and used as the time lost. The time per rejection field is not needed. Everything after that step is calculated the same way. Enter a Min and a Max to see a range: the estimate is calculated at each end and shown as a range, and the breakdown bars show the midpoint. If you know the exact hours, enter the same number as both the Min and the Max.</p>
             <p>Daily frequency uses your operating days per month. Weekly frequency uses 52 weeks &divide; 12 months. Annual values equal 12 monthly values. An annual subscription is spread over 12 months for comparison.</p>
             <p>Break-even minutes are the recovered staff time needed to cover remaining modelled costs after estimated medication recovery. Transfer costs increase those costs. If estimated medication recovery already covers the costs, zero additional minutes are needed in the scenario. Equivalent rejections include your assumed recovery percentage and round up to a whole rejection. When you enter hours, the break-even is shown as the equivalent hours of billing time per month at your assumed recovery percentage. Per-person daily cost uses 365 calendar days. Figures are calculated before rounding.</p>
           </div>
@@ -680,8 +704,8 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   var num=function(n){return nf.format(Object.is(n,-0)?0:n);};
   var period='year', mode='rejections', announceTimer;
 
-  var FIELDS=['teamSize','rejections','frequency','hours','hoursFrequency','days','minutes','hourly','recovery','plan','price','cadence','wasteAnnual','medRecovery','transferAnnual'];
-  var ERROR_FIELDS=['teamSize','rejections','hours','minutes','hourly','days','recoveryPct','price','wasteAnnual','medRecoveryPct','transferAnnual'];
+  var FIELDS=['teamSize','rejections','frequency','hoursMin','hoursMax','hoursFrequency','days','minutes','hourly','recovery','plan','price','cadence','wasteAnnual','medRecovery','transferAnnual'];
+  var ERROR_FIELDS=['teamSize','rejections','hoursMin','hoursMax','minutes','hourly','days','recoveryPct','price','wasteAnnual','medRecoveryPct','transferAnnual'];
   var DOM_FOR={recoveryPct:'recovery',medRecoveryPct:'medRecovery'};
 
   // The frequency selector that belongs to the active input mode.
@@ -690,7 +714,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   function read(){
     return {
       mode:mode,
-      teamSize:$('teamSize').value, rejections:$('rejections').value, hours:$('hours').value,
+      teamSize:$('teamSize').value, rejections:$('rejections').value, hoursMin:$('hoursMin').value, hoursMax:$('hoursMax').value,
       frequency:activeFrequency(),
       days:activeFrequency()==='day'?$('days').value:30, minutes:$('minutes').value,
       hourly:$('hourly').value, recoveryPct:$('recovery').value,
@@ -705,6 +729,8 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     var s=document.createElement('span'); s.textContent=unit; node.appendChild(s);
   }
   function announce(msg){clearTimeout(announceTimer);announceTimer=setTimeout(function(){set('result-announcement',msg);},500);}
+  // "a \u2013 b" for a range of billing hours, or just "a" when Min equals Max (or the values coincide).
+  function rng(a,b,fmt){var x=fmt(a),y=fmt(b);return x===y?x:x+' \u2013 '+y;}
 
   function update(){
     var input=read();
@@ -758,37 +784,48 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     $('print-summary-btn').disabled = invalid;
     if(invalid){announce('Check the highlighted inputs to see your estimate.');return;}
 
-    var r=RxROI.compute(input);
+    // lo/hi are the estimate at the Min and Max hours (the same result when exact hours or rejections are used).
+    var rr=RxROI.computeRange(input), lo=rr.lo, hi=rr.hi, r=lo;   // r: figures that don't depend on billing hours
+    $('results').classList.toggle('is-range', rr.isRange);
     var annual = period==='year';
     var suffix = annual?'year':'month';
 
-    set('impact-cost', money(r.staffCostMonthly));
-    set('impact-time', num(r.hoursLostMonthly)+' staff hours / month · '+money(r.staffCostAnnual)+' / year');
+    set('impact-cost', rng(lo.staffCostMonthly, hi.staffCostMonthly, money));
+    set('impact-time', rng(lo.hoursLostMonthly, hi.hoursLostMonthly, num)+' staff hours / month · '+rng(lo.staffCostAnnual, hi.staffCostAnnual, money)+' / year');
     set('impact-fee', money(r.subscriptionMonthly)+' / month');
     set('impact-fee-year', money(r.subscriptionAnnual)+' / year');
-    set('impact-fraction', r.staffCostMonthly>0
-      ? num(r.subscriptionMonthly/r.staffCostMonthly*100)+'% of this monthly time cost.'
-      : 'Enter rejection time and a positive hourly cost to compare.');
+    var fracMin = hi.staffCostMonthly>0 ? r.subscriptionMonthly/hi.staffCostMonthly*100 : null;   // against the larger time cost
+    var fracMax = lo.staffCostMonthly>0 ? r.subscriptionMonthly/lo.staffCostMonthly*100 : null;
+    set('impact-fraction', fracMin===null
+      ? (hoursMode?'Enter billing hours and a positive hourly cost to compare.':'Enter rejection time and a positive hourly cost to compare.')
+      : !rr.isRange ? num(fracMin)+'% of this monthly time cost.'
+      : fracMax===null ? 'At least '+num(fracMin)+'% of this monthly time cost.'
+      : rng(fracMin, fracMax, function(v){return num(v)+'%';})+' of this monthly time cost.');
 
-    var net = annual?r.netAnnual:r.netMonthly;
-    var recovered = annual?r.staffValueAnnual:r.staffValueMonthly;
+    var pick = function(x){return annual?x.netAnnual:x.netMonthly;};
+    var netLo = pick(lo), netHi = pick(hi);
+    var allShort = netHi<0;     // every point in the range is below break-even
     var sub = annual?r.subscriptionAnnual:r.subscriptionMonthly;
     var medValue = annual?r.medValueAnnual:r.medValueMonthly;
     var transfers = annual?r.transferAnnual:r.transferMonthly;
+    var recLo = annual?lo.staffValueAnnual:lo.staffValueMonthly, recHi = annual?hi.staffValueAnnual:hi.staffValueMonthly;
+    var signed = function(n){return (n<0?'−':'')+money(Math.abs(n));};
 
-    set('net-label','Estimated combined net '+(annual?'annual':'monthly')+' '+(net<0?'shortfall':'value'));
-    set('net-savings', money(Math.abs(net)));
+    set('net-label','Estimated combined net '+(annual?'annual':'monthly')+' '+(allShort?'shortfall':'value'));
+    set('net-savings', allShort ? rng(Math.abs(netHi), Math.abs(netLo), money)
+      : netLo<0 ? signed(netLo)+' – '+signed(netHi)      // range crosses break-even
+      : rng(netLo, netHi, money));
     set('net-period','/ '+suffix);
-    $('hero-res').classList.toggle('negative', net<0);
-    set('recovered-time', num(annual?r.recoveredHoursAnnual:r.recoveredHoursMonthly)+' hours');
+    $('hero-res').classList.toggle('negative', allShort);
+    set('recovered-time', rng(annual?lo.recoveredHoursAnnual:lo.recoveredHoursMonthly, annual?hi.recoveredHoursAnnual:hi.recoveredHoursMonthly, num)+' hours');
     set('recovered-period','potentially recovered / '+suffix);
-    set('roi-value', r.combinedRoi===null?'—':num(r.combinedRoi)+'%');
+    set('roi-value', r.combinedRoi===null?'—':rng(lo.combinedRoi, hi.combinedRoi, function(v){return num(v)+'%';}));
     set('roi-label', r.combinedRoi===null?'no modelled costs':'estimated return on modelled costs');
 
-    metric('hours-primary', num(annual?r.hoursLostAnnual:r.hoursLostMonthly), 'hours / '+suffix);
-    set('hours-secondary', num(annual?r.hoursLostMonthly:r.hoursLostAnnual)+' hours each '+(annual?'month':'year'));
-    metric('cost-primary', money(annual?r.staffCostAnnual:r.staffCostMonthly), '/ '+suffix);
-    set('cost-secondary', money(annual?r.staffCostMonthly:r.staffCostAnnual)+' each '+(annual?'month':'year'));
+    metric('hours-primary', rng(annual?lo.hoursLostAnnual:lo.hoursLostMonthly, annual?hi.hoursLostAnnual:hi.hoursLostMonthly, num), 'hours / '+suffix);
+    set('hours-secondary', rng(annual?lo.hoursLostMonthly:lo.hoursLostAnnual, annual?hi.hoursLostMonthly:hi.hoursLostAnnual, num)+' hours each '+(annual?'month':'year'));
+    metric('cost-primary', rng(annual?lo.staffCostAnnual:lo.staffCostMonthly, annual?hi.staffCostAnnual:hi.staffCostMonthly, money), '/ '+suffix);
+    set('cost-secondary', rng(annual?lo.staffCostMonthly:lo.staffCostAnnual, annual?hi.staffCostMonthly:hi.staffCostAnnual, money)+' each '+(annual?'month':'year'));
 
     set('medication-value', money(medValue));
     set('medication-period','/ '+suffix);
@@ -797,14 +834,15 @@ footer{background:#060F1A;padding:2.5rem 2rem}
       ? 'Enter your medication assumptions to include an inventory estimate.'
       : money(Number(input.wasteAnnual))+' at risk / year × '+num(Number(input.medRecoveryPct))+'% estimated recoverable share. Before transfer costs.');
 
-    set('bd-period', (annual?'Annual':'Monthly')+' · CAD');
-    set('gross-value', money(recovered));
+    set('bd-period', (annual?'Annual':'Monthly')+' · CAD'+(rr.isRange?' · bars show the midpoint':''));
+    set('gross-value', rng(recLo, recHi, money));
     set('medication-row', money(medValue));
     set('transfer-row', money(transfers));
     set('subscription-value', money(sub));
-    set('net-row', money(net));
-    var scale=Math.max(recovered, sub, medValue, transfers, 1);
-    $('gross-bar').style.width=(recovered/scale*100)+'%';
+    set('net-row', rng(netLo, netHi, money));
+    var recMid=(recLo+recHi)/2;
+    var scale=Math.max(recMid, sub, medValue, transfers, 1);
+    $('gross-bar').style.width=(recMid/scale*100)+'%';
     $('medication-bar').style.width=(medValue/scale*100)+'%';
     $('transfer-bar').style.width=(transfers/scale*100)+'%';
     $('subscription-bar').style.width=(sub/scale*100)+'%';
@@ -832,12 +870,13 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     set('person-details', money(r.costPerMemberMonthly)+'/month · '+money(r.costPerMemberAnnual)+'/year');
 
     var eps=0.000001;
-    set('outcome-text', r.netMonthly>eps?'Your scenario exceeds the break-even point.'
-      : r.netMonthly<-eps?'Your scenario is below the break-even point.'
+    set('outcome-text', lo.netMonthly>eps?'Your scenario exceeds the break-even point.'
+      : hi.netMonthly<-eps?'Your scenario is below the break-even point.'
+      : (lo.netMonthly<-eps&&hi.netMonthly>eps)?'Your range spans the break-even point.'
       : 'Your scenario is at the break-even point.');
-    $('outcome-dot').classList.toggle('warn', r.netMonthly<-eps);
+    $('outcome-dot').classList.toggle('warn', hi.netMonthly<-eps);
 
-    announce('Estimated combined net '+(annual?'annual':'monthly')+' '+(net<0?'shortfall':'value')+': '+money(Math.abs(net))+'. Subscription: '+money(sub)+' per '+suffix+'.');
+    announce('Estimated combined net '+(annual?'annual':'monthly')+' '+(allShort?'shortfall':'value')+': '+$('net-savings').textContent+'. Subscription: '+money(sub)+' per '+suffix+'.');
   }
 
   $('roi-form').addEventListener('submit',function(e){e.preventDefault();});
@@ -867,7 +906,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   $('recovery-range').addEventListener('input',function(){$('recovery').value=$('recovery-range').value;update();});
   $('reset').addEventListener('click',function(){
     var d=RxROI.DEFAULTS;
-    mode=d.mode; $('hours').value=d.hours; $('hoursFrequency').value=d.hoursFrequency;
+    mode=d.mode; $('hoursMin').value=d.hoursMin; $('hoursMax').value=d.hoursMax; $('hoursFrequency').value=d.hoursFrequency;
     $('teamSize').value=d.teamSize; $('rejections').value=d.rejections; $('frequency').value=d.frequency;
     $('days').value=d.days; $('minutes').value=d.minutes; $('hourly').value=d.hourly;
     $('recovery').value=d.recoveryPct; $('recovery-range').value=d.recoveryPct;
@@ -902,7 +941,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     }
     add('Team: '+num(Number(i.teamSize))+(Number(i.teamSize)===1?' person':' people'));
     if(mode==='hours'){
-      add('Billing time: '+num(Number(i.hours))+' hours '+per(i.frequency));
+      add('Billing time: '+(Number(i.hoursMin)===Number(i.hoursMax)?num(Number(i.hoursMin)):num(Number(i.hoursMin))+' to '+num(Number(i.hoursMax)))+' hours '+per(i.frequency));
     } else {
       add('Billing rejections: '+num(Number(i.rejections))+' '+per(i.frequency)+', '+num(Number(i.minutes))+' min each');
     }
@@ -951,13 +990,14 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   $('offer').hidden = !RxROI.isFreeOfferOpen();
 
   var reported=false;
-  ['wasteAnnual','medRecovery','rejections','hours','hourly'].forEach(function(id){
+  ['wasteAnnual','medRecovery','rejections','hoursMin','hoursMax','hourly'].forEach(function(id){
     $(id).addEventListener('change',function(){
       if(reported||typeof gtag!=='function') return;
-      var r=RxROI.compute(read());
+      var rr=RxROI.computeRange(read()), r=rr.lo;
       gtag('event','roi_calculated',{
-        input_mode:r.mode,
-        hours_monthly:r.hoursLostMonthly, net_annual:r.netAnnual,
+        input_mode:r.mode, is_range:rr.isRange,
+        hours_monthly:r.hoursLostMonthly, hours_monthly_max:rr.hi.hoursLostMonthly,
+        net_annual:r.netAnnual, net_annual_max:rr.hi.netAnnual,
         break_even_minutes:r.breakEvenMinutes, currency:'CAD'
       });
       reported=true;

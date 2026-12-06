@@ -146,6 +146,32 @@
     };
   }
 
+  /**
+   * Estimate for a range of billing hours. In "hours" mode the pharmacy enters a
+   * Min and a Max (the same number in both when the exact hours are known) and
+   * every figure is computed at each end. In "rejections" mode, or when Min equals
+   * Max, lo and hi are the same result and isRange is false.
+   *   input.hoursMin / input.hoursMax - billing hours per input.frequency
+   */
+  function computeRange(input) {
+    if (modeOf(input) !== "hours") {
+      var single = compute(input);
+      return { lo: single, hi: single, isRange: false };
+    }
+    var a = num(input.hoursMin, num(input.hours, 0));
+    var b = num(input.hoursMax, a);
+    var withHours = function (h) {
+      var copy = {};
+      Object.keys(input).forEach(function (k) { copy[k] = input[k]; });
+      copy.hours = h;
+      return copy;
+    };
+    var lowHours = Math.min(a, b), highHours = Math.max(a, b);
+    var lo = compute(withHours(lowHours));
+    var hi = lowHours === highHours ? lo : compute(withHours(highHours));
+    return { lo: lo, hi: hi, isRange: lowHours !== highHours };
+  }
+
   function money(n, dp) {
     var d = dp === undefined ? 2 : dp;
     return "$" + (isFinite(n) ? n : 0).toLocaleString("en-CA", {
@@ -160,7 +186,8 @@
   var RULES = {
     teamSize:       [1, 1000, true,  "Enter a whole team size from 1 to 1,000."],
     rejections:     [0, 10000, false, "Enter a frequency from 0 to 10,000."],
-    hours:          [0, 10000, false, "Enter hours from 0 to 10,000."],
+    hoursMin:       [0, 10000, false, "Enter Min hours from 0 to 10,000."],
+    hoursMax:       [0, 10000, false, "Enter Max hours from 0 to 10,000."],
     minutes:        [0, 1440, false, "Enter minutes from 0 to 1,440."],
     hourly:         [0, 10000, false, "Enter an hourly cost from $0 to $10,000."],
     days:           [1, 31, false, "Enter operating days from 1 to 31."],
@@ -173,8 +200,8 @@
 
   // Fields that only apply to one way of describing the time lost.
   var MODE_ONLY = {
-    rejections: ["hours"],            // skipped in "rejections" mode
-    hours:      ["rejections", "minutes"] // skipped in "hours" mode
+    rejections: ["hoursMin", "hoursMax"],   // skipped in "rejections" mode
+    hours:      ["rejections", "minutes"]   // skipped in "hours" mode
   };
 
   function validate(values) {
@@ -190,6 +217,10 @@
         errors[key] = rule[3];
       }
     });
+    if (modeOf(values) === "hours" && !errors.hoursMin && !errors.hoursMax &&
+        Number(values.hoursMin) > Number(values.hoursMax)) {
+      errors.hoursMax = "Max must be at least the Min.";
+    }
     if (["day", "week", "month"].indexOf(values.frequency) === -1) {
       errors.frequency = "Choose a frequency.";
     }
@@ -231,6 +262,7 @@
   root.RxROI = {
     PLANS: PLANS,
     compute: compute,
+    computeRange: computeRange,
     validate: validate,
     workloadIllustration: workloadIllustration,
     isFreeOfferOpen: isFreeOfferOpen,
@@ -240,7 +272,7 @@
     DEFAULTS: {
       // Hours defaults (4.5 h/week = 19.5 h/month) equal the default rejection
       // scenario (3/day x 13 min x 30 days), so both modes open on the same result.
-      mode: "rejections", hours: 4.5, hoursFrequency: "week",
+      mode: "rejections", hoursMin: 4.5, hoursMax: 4.5, hoursFrequency: "week",
       teamSize: 4, rejections: 3, frequency: "day", days: 30, minutes: 13,
       hourly: 35, recoveryPct: 50, price: 49.99, cadence: "monthly",
       wasteAnnual: 0, medRecoveryPct: 0, transferAnnual: 0
