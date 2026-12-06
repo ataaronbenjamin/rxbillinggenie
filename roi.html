@@ -204,6 +204,8 @@ input[type=range]{display:block;width:100%;accent-color:var(--teal-mid)}
 .detail-foot{font-size:11px;line-height:1.7;color:var(--muted);border-top:0.5px solid var(--border);padding-top:0.7rem;margin-top:0.8rem}
 .res-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:1rem;flex-wrap:wrap}
 .res-bottom p{display:flex;gap:7px;align-items:center;font-size:11px;line-height:1.5;color:var(--slate)}
+.print-actions{display:flex;gap:8px;flex-wrap:wrap}
+.impact-cmp .fee-year{font-size:12px;font-weight:500;color:var(--teal);line-height:1.3}
 .print-btn{display:flex;align-items:center;gap:6px;border:0.5px solid var(--border);background:var(--white);border-radius:7px;padding:9px 13px;font-size:11px;color:var(--teal);white-space:nowrap}
 .print-btn:hover{background:var(--teal-light)}
 .print-btn:disabled{opacity:.45;cursor:not-allowed}
@@ -268,8 +270,10 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   .iwrap input{font-size:16px}
   .pct input{font-size:16px}
 }
+.print-summary{display:none}
 @media print{
-  nav,.offer,.switch,.print-btn,.res-bottom,.reset-btn,#site-footer{display:none!important}
+  /* Full page (default, also Ctrl/Cmd+P) */
+  nav,.offer,.switch,.print-actions,.res-bottom,.reset-btn,#site-footer{display:none!important}
   body{background:#fff}
   .page-hero{background:#fff;color:var(--navy);padding:0 0 1rem;text-align:left}
   .page-hero h1{color:var(--navy);font-size:1.6rem}
@@ -282,6 +286,26 @@ footer{background:#060F1A;padding:2.5rem 2rem}
   details>div{display:block!important}
   .method{break-before:page}
   .card,.impact,.hero-res,.med-res{break-inside:avoid}
+
+  /* Summary only (Print summary button): just the estimate, with the assumptions behind it */
+  body.print-only-summary #site-nav,
+  body.print-only-summary .page-hero,
+  body.print-only-summary .evidence,
+  body.print-only-summary .inputs,
+  body.print-only-summary .method,
+  body.print-only-summary .res-toolbar,
+  body.print-only-summary #invalid-notice{display:none!important}
+  body.print-only-summary .page,
+  body.print-only-summary .wrap{max-width:none;padding-left:0;padding-right:0}
+  body.print-only-summary .workspace{display:block}
+  body.print-only-summary .res-bottom{display:flex!important;margin-top:1rem}
+  body.print-only-summary .print-summary{display:block;border-bottom:1px solid var(--border);padding-bottom:.9rem;margin-bottom:1rem}
+  .ps-brand{font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--teal)}
+  .print-summary h2{font-family:'Fraunces',serif;font-weight:400;font-size:1.5rem;color:var(--navy);margin:.2rem 0}
+  .ps-meta{font-size:11px;color:var(--muted);margin-bottom:.6rem}
+  .ps-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:3px 1.5rem;font-size:12px;color:var(--slate)}
+  .ps-list li{break-inside:avoid}
+  .bar-track,.bar-fill,#outcome-dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 <link rel="stylesheet" href="/css/mobile.css"/>
@@ -492,6 +516,12 @@ footer{background:#060F1A;padding:2.5rem 2rem}
       </form>
 
       <div class="results" id="results">
+        <div class="print-summary" id="print-summary">
+          <div class="ps-brand">Rx Billing Genie</div>
+          <h2>Your ROI estimate</h2>
+          <p class="ps-meta"><span id="ps-date"></span> &middot; rxbillinggenie.com/roi</p>
+          <ul class="ps-list" id="ps-list"></ul>
+        </div>
         <div class="res-toolbar">
           <div class="live"><span class="dot"></span> Your pharmacy&rsquo;s estimate</div>
           <div class="switch" role="group" aria-label="Results period">
@@ -508,7 +538,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
           <div class="impact-amount"><strong id="impact-cost">$682.50</strong><span>in estimated staff time value</span></div>
           <p id="impact-time">19.5 staff hours / month &middot; $8,190.00 / year</p>
           <div class="impact-cmp">
-            <div><span>Your subscription</span><strong id="impact-fee">$49.99 / month</strong></div>
+            <div><span>Your subscription</span><strong id="impact-fee">$49.99 / month</strong><span class="fee-year" id="impact-fee-year">$599.88 / year</span></div>
             <p id="impact-fraction">7.3% of this monthly time cost.</p>
           </div>
           <p class="impact-note">Time cost is not the same as recoverable value. Your assumed recovery percentage is applied below. Medication value is estimated separately.</p>
@@ -580,7 +610,10 @@ footer{background:#060F1A;padding:2.5rem 2rem}
 
         <div class="res-bottom">
           <p><span class="dot" id="outcome-dot"></span><span id="outcome-text">Your scenario exceeds the break-even point.</span></p>
-          <button type="button" class="print-btn" id="print">Print estimate</button>
+          <div class="print-actions">
+            <button type="button" class="print-btn" id="print-summary-btn">Print summary</button>
+            <button type="button" class="print-btn" id="print">Print full page</button>
+          </div>
         </div>
         <p class="sr-only" id="result-announcement" aria-live="polite" aria-atomic="true"></p>
       </div>
@@ -722,6 +755,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     $('results').classList.toggle('invalid', invalid);
     $('invalid-notice').hidden = !invalid;
     $('print').disabled = invalid;
+    $('print-summary-btn').disabled = invalid;
     if(invalid){announce('Check the highlighted inputs to see your estimate.');return;}
 
     var r=RxROI.compute(input);
@@ -731,6 +765,7 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     set('impact-cost', money(r.staffCostMonthly));
     set('impact-time', num(r.hoursLostMonthly)+' staff hours / month · '+money(r.staffCostAnnual)+' / year');
     set('impact-fee', money(r.subscriptionMonthly)+' / month');
+    set('impact-fee-year', money(r.subscriptionAnnual)+' / year');
     set('impact-fraction', r.staffCostMonthly>0
       ? num(r.subscriptionMonthly/r.staffCostMonthly*100)+'% of this monthly time cost.'
       : 'Enter rejection time and a positive hourly cost to compare.');
@@ -851,15 +886,66 @@ footer{background:#060F1A;padding:2.5rem 2rem}
     });
   });
 
-  var detailStates=[];
+  // Print-only header: the date and the assumptions behind the numbers, so the
+  // printed estimate stands on its own. Filled in just before printing, which
+  // covers both the Print button and Ctrl/Cmd+P.
+  function buildPrintSummary(){
+    var i=read(), list=$('print-summary')&&$('ps-list');
+    if(!list) return;
+    set('ps-date', new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'}));
+    list.textContent='';
+    function add(t){var li=document.createElement('li'); li.textContent=t; list.appendChild(li);}
+    var per=function(f){return 'per '+f;};
+    if(Object.keys(RxROI.validate(i)).length){
+      add('Some inputs need attention. Check the highlighted fields before relying on this estimate.');
+      return;
+    }
+    add('Team: '+num(Number(i.teamSize))+(Number(i.teamSize)===1?' person':' people'));
+    if(mode==='hours'){
+      add('Billing time: '+num(Number(i.hours))+' hours '+per(i.frequency));
+    } else {
+      add('Billing rejections: '+num(Number(i.rejections))+' '+per(i.frequency)+', '+num(Number(i.minutes))+' min each');
+    }
+    if(i.frequency==='day') add('Operating days per month: '+num(Number(i.days)));
+    add('Staff cost: '+money(Number(i.hourly))+'/hour (CAD)');
+    add('Assumed time recovery: '+num(Number(i.recoveryPct))+'%');
+    add('Subscription: '+money(Number(i.price))+' '+per(i.cadence==='yearly'?'year':'month'));
+    if(Number(i.wasteAnnual)>0){
+      add('Medication value at risk: '+money(Number(i.wasteAnnual))+'/year, '+num(Number(i.medRecoveryPct))+'% recoverable');
+      add('Transfer costs: '+money(Number(i.transferAnnual))+'/year');
+    }
+  }
+
+  // Full page: open the methodology sections so they print expanded, then restore.
+  var detailStates=null;
   window.addEventListener('beforeprint',function(){
-    detailStates=Array.prototype.map.call(document.querySelectorAll('details'),function(d){return d.open;});
+    // Remember the original open/closed state once per print, even if beforeprint fires twice.
+    if(detailStates===null) detailStates=Array.prototype.map.call(document.querySelectorAll('details'),function(d){return d.open;});
     Array.prototype.forEach.call(document.querySelectorAll('details'),function(d){d.open=true;});
   });
-  window.addEventListener('afterprint',function(){
-    Array.prototype.forEach.call(document.querySelectorAll('details'),function(d,i){d.open=detailStates[i]||false;});
+  function endPrint(){
+    document.body.classList.remove('print-only-summary');
+    if(detailStates!==null){
+      Array.prototype.forEach.call(document.querySelectorAll('details'),function(d,i){d.open=detailStates[i]||false;});
+      detailStates=null;
+    }
+  }
+  window.addEventListener('afterprint',endPrint);
+  // Fallback for browsers that do not fire afterprint reliably.
+  var printMq=window.matchMedia&&window.matchMedia('print');
+  if(printMq&&printMq.addEventListener) printMq.addEventListener('change',function(e){if(!e.matches) endPrint();});
+
+  // Summary only: just the estimate and the assumptions behind it.
+  $('print-summary-btn').addEventListener('click',function(){
+    buildPrintSummary();
+    document.body.classList.add('print-only-summary');
+    window.print();
   });
-  $('print').addEventListener('click',function(){window.print();});
+  // Full page: everything on the page, as before.
+  $('print').addEventListener('click',function(){
+    document.body.classList.remove('print-only-summary');
+    window.print();
+  });
 
   // Complimentary-access banner retires itself after 31 Dec 2026 (America/Toronto)
   $('offer').hidden = !RxROI.isFreeOfferOpen();
